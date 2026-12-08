@@ -13,12 +13,13 @@ export async function POST(req: Request) {
     const MODEL = "gemini-3.5-flash-lite"; 
     const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
+    // Removed "You are [Name]" to stop the AI from saying "As ChatGPT..."
     const agents = [
-      { name: "GROK", role: "Researcher", color: "#60a5fa", prompt: `You are Grok, the Researcher. Analyze this idea: "${idea}". Provide a 2-sentence factual market analysis.` },
-      { name: "CHATGPT", role: "Product", color: "#4ade80", prompt: `You are ChatGPT, the Product Manager. Analyze this idea: "${idea}". Provide a 2-sentence assessment of target market and viability.` },
-      { name: "DEEPSEEK", role: "Dev", color: "#c084fc", prompt: `You are DeepSeek, the Co-founder. Analyze this idea: "${idea}". Provide a 2-sentence assessment of technical feasibility.` },
-      { name: "CLAUDE", role: "Pessimist", color: "#fb923c", prompt: `You are Claude, the Pessimist. Analyze this idea: "${idea}". Provide a 2-sentence harsh critique of why this will fail.` },
-      { name: "LLAMA 3", role: "Human", color: "#eab308", prompt: `You are Llama 3, the Human Thinker. Analyze this idea: "${idea}". Provide a 2-sentence assessment of how a real user would react.` }
+      { name: "GROK", role: "Researcher", color: "#60a5fa", prompt: `Analyze this idea from a market research perspective: "${idea}". Provide a 2-sentence factual analysis. Do not include any intro text.` },
+      { name: "CHATGPT", role: "Product", color: "#4ade80", prompt: `Analyze this idea from a product management perspective: "${idea}". Provide a 2-sentence assessment of viability. Do not include any intro text.` },
+      { name: "DEEPSEEK", role: "Dev", color: "#c084fc", prompt: `Analyze this idea from a technical architecture perspective: "${idea}". Provide a 2-sentence assessment of feasibility. Do not include any intro text.` },
+      { name: "CLAUDE", role: "Pessimist", color: "#fb923c", prompt: `Analyze this idea from a harsh, pessimistic perspective: "${idea}". Provide a 2-sentence critique of why it will fail. Do not include any intro text.` },
+      { name: "LLAMA 3", role: "Human", color: "#eab308", prompt: `Analyze this idea from a general user perspective: "${idea}". Provide a 2-sentence assessment of how a real user would react. Do not include any intro text.` }
     ];
 
     const fetchWithRetry = async (url: string, options: RequestInit, retries = 2) => {
@@ -47,12 +48,19 @@ export async function POST(req: Request) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: agent.prompt }] }],
-            // THE FIX: Forces Gemini to allow up to 500 tokens so it doesn't get cut off
-            generationConfig: { maxOutputTokens: 500 }
+            // REMOVED maxOutputTokens so the "thinking" model has infinite room to finish
+            generationConfig: { temperature: 0.7 } 
           })
         });
 
         const data = await res.json();
+        
+        // Log why it stopped generating (useful for debugging)
+        const finishReason = data.candidates?.[0]?.finishReason;
+        if (finishReason && finishReason !== "STOP") {
+          console.warn(`[${agent.name} stopped early. Reason: ${finishReason}]`);
+        }
+
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
         if (!text) throw new Error("No text returned");
@@ -76,9 +84,10 @@ export async function POST(req: Request) {
     await new Promise(resolve => setTimeout(resolve, 3000));
 
     const synthesisPrompt = `
-      You are the Head of the Council. Synthesize this debate into a final verdict.
-      Idea: "${idea}"
-      Debate: ${responses.map(r => `${r.name}: ${r.text}`).join('\n')}
+      Synthesize this debate into a final verdict for the idea: "${idea}"
+      
+      Debate:
+      ${responses.map(r => `${r.name}: ${r.text}`).join('\n')}
       
       Respond in strict JSON format exactly like this:
       {
@@ -102,11 +111,7 @@ export async function POST(req: Request) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: synthesisPrompt }] }],
-          // THE FIX: Applies here too for the final JSON output
-          generationConfig: { 
-            responseMimeType: "application/json",
-            maxOutputTokens: 500
-          }
+          generationConfig: { responseMimeType: "application/json" }
         })
       });
 

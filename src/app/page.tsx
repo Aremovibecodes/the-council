@@ -175,7 +175,8 @@ export default function App() {
                     color: isSystemMessage ? '#6b7280' : '#9ca3af', 
                     marginTop: '8px', 
                     lineHeight: 1.5,
-                    fontStyle: isSystemMessage ? 'italic' : 'normal'
+                    fontStyle: isSystemMessage ? 'italic' : 'normal',
+                    wordBreak: 'break-word'
                   }}>
                     {log.text}
                   </p>
