@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass";
@@ -11,29 +11,27 @@ import { CopyShader } from "three/examples/jsm/shaders/CopyShader";
 
 export default function VortexBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
     if (!canvasRef.current) return;
 
-    // --- CHECK IF WEBGL IS AVAILABLE ---
     const canvas = canvasRef.current;
     let renderer: THREE.WebGLRenderer;
+    
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     } catch (error) {
-      console.warn("WebGL not available, falling back to static background.", error);
-      // Create a simple dark background so the UI is still readable
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#04060f';
-        ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-      }
-      return; // Exit early, no 3D scene
+      console.warn("WebGL blocked by browser. Using CSS fallback.");
+      setWebglFailed(true);
+      return;
     }
 
-    // --- CONFIG FROM GETLAYERS ---
+    // --- CONFIG FROM GETLAYERS (Optimized for performance) ---
     const CONFIG = {
-      filaments: 600, perFilament: 600, coreRadius: 1.83, maxRadius: 15, radialExpo: 1.75,
+      filaments: 300, // Reduced from 600
+      perFilament: 300, // Reduced from 600
+      coreRadius: 1.83, maxRadius: 15, radialExpo: 1.75,
       swirl: 0.8, spread: 0.89, depth: 2.8, curlAmp: 0, curlScale: 0.04, curlGrow: 1.45,
       flowSpeed: 0.22, streamSpeed: 3.8, pulseFreq: 8, coreFall: 0.02, twinkleSpeed: 2.75,
       flipSpeed: 4, glyphMix: 0.4, pointSize: 2.4, coreBoost: 8, brightness: 2.3,
@@ -54,7 +52,6 @@ export default function VortexBackground() {
     const Lerp = (a: number, b: number, t: number) => a + (b - a) * t;
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-    // --- SETUP (renderer already created) ---
     const dpr = window.devicePixelRatio;
     renderer.setPixelRatio(dpr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -70,7 +67,6 @@ export default function VortexBackground() {
     camera.layers.enable(2);
     camera.layers.enable(3);
 
-    // --- FILAMENTS ---
     const N = CONFIG.filaments * CONFIG.perFilament;
     const pos = new Float32Array(N * 3);
     const aAngle = new Float32Array(N);
@@ -183,7 +179,6 @@ export default function VortexBackground() {
     filamentPoints.frustumCulled = false;
     filamentPoints.layers.set(LAYERS.ENTIRE_SCENE);
 
-    // --- CORE FLARE ---
     const coreMat = new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
       uniforms: { uColor: { value: hexToVec3(CONFIG.coreColor) }, uGlow: { value: CONFIG.coreGlow }, uSpikes: { value: CONFIG.coreSpikes }, uAlpha: { value: 0 } },
@@ -207,7 +202,6 @@ export default function VortexBackground() {
     group.add(filamentPoints, coreMesh);
     scene.add(group);
 
-    // --- STARFIELD & ATMO (Simplified for brevity, using basic Three.js) ---
     const starsGeo = new THREE.BufferGeometry();
     const starPos = new Float32Array(320 * 3);
     for(let i=0; i<320*3; i+=3) {
@@ -221,7 +215,6 @@ export default function VortexBackground() {
     stars.layers.set(LAYERS.ENTIRE_SCENE);
     scene.add(stars);
 
-    // --- POST PROCESSING ---
     const renderScene = new RenderPass(scene, camera);
     
     const torusComposer = new EffectComposer(renderer);
@@ -266,7 +259,6 @@ export default function VortexBackground() {
     finalComposer.addPass(renderScene);
     finalComposer.addPass(finalPass);
 
-    // --- ANIMATION ---
     let mouse = { x: 0, y: 0 };
     let target = { x: 0, y: 0 };
     let spin = 0;
@@ -320,7 +312,6 @@ export default function VortexBackground() {
 
     animate();
 
-    // --- RESIZE ---
     const handleResize = () => {
       const w = window.innerWidth; const h = window.innerHeight;
       const dpr = window.devicePixelRatio;
@@ -338,6 +329,31 @@ export default function VortexBackground() {
       renderer.dispose();
     };
   }, []);
+
+  if (webglFailed) {
+    // If WebGL is completely blocked, show a stunning CSS gradient instead of a black void
+    return (
+      <div style={{
+        position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0,
+        background: 'radial-gradient(circle at 50% 50%, #16213f 0%, #0a1326 30%, #04060f 80%)',
+        boxShadow: 'inset 0 0 200px 50px #04060f'
+      }}>
+        {/* A subtle CSS animated glow in the center */}
+        <div style={{
+          position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+          width: '40vw', height: '40vw', borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(96, 165, 250, 0.15) 0%, transparent 60%)',
+          filter: 'blur(40px)', animation: 'pulse 4s infinite alternate'
+        }} />
+        <style>{`
+          @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+            100% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+          }
+        `}</style>
+      </div>
+    );
+  }
 
   return <canvas ref={canvasRef} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0 }} />;
 }
