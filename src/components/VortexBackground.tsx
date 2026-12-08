@@ -15,6 +15,22 @@ export default function VortexBackground() {
   useEffect(() => {
     if (!canvasRef.current) return;
 
+    // --- CHECK IF WEBGL IS AVAILABLE ---
+    const canvas = canvasRef.current;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    } catch (error) {
+      console.warn("WebGL not available, falling back to static background.", error);
+      // Create a simple dark background so the UI is still readable
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#04060f';
+        ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+      }
+      return; // Exit early, no 3D scene
+    }
+
     // --- CONFIG FROM GETLAYERS ---
     const CONFIG = {
       filaments: 600, perFilament: 600, coreRadius: 1.83, maxRadius: 15, radialExpo: 1.75,
@@ -38,9 +54,7 @@ export default function VortexBackground() {
     const Lerp = (a: number, b: number, t: number) => a + (b - a) * t;
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-    // --- SETUP ---
-    const canvas = canvasRef.current;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    // --- SETUP (renderer already created) ---
     const dpr = window.devicePixelRatio;
     renderer.setPixelRatio(dpr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
