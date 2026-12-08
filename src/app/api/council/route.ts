@@ -13,7 +13,6 @@ export async function POST(req: Request) {
     const MODEL = "gemini-3.5-flash-lite"; 
     const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
-    // Removed "You are [Name]" to stop the AI from saying "As ChatGPT..."
     const agents = [
       { name: "GROK", role: "Researcher", color: "#60a5fa", prompt: `Analyze this idea from a market research perspective: "${idea}". Provide a 2-sentence factual analysis. Do not include any intro text.` },
       { name: "CHATGPT", role: "Product", color: "#4ade80", prompt: `Analyze this idea from a product management perspective: "${idea}". Provide a 2-sentence assessment of viability. Do not include any intro text.` },
@@ -27,10 +26,8 @@ export async function POST(req: Request) {
         try {
           const res = await fetch(url, options);
           if (res.ok) return res;
-          
           const errText = await res.text();
           console.error(`[API ERROR - Attempt ${i + 1}]:`, errText);
-          
         } catch (e: any) {
           console.error(`[NETWORK ERROR - Attempt ${i + 1}]:`, e.message);
         }
@@ -48,27 +45,19 @@ export async function POST(req: Request) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: agent.prompt }] }],
-            // REMOVED maxOutputTokens so the "thinking" model has infinite room to finish
-            generationConfig: { temperature: 0.7 } 
+            generationConfig: { maxOutputTokens: 1000, temperature: 0.7 }
           })
         });
 
         const data = await res.json();
-        
-        // Log why it stopped generating (useful for debugging)
-        const finishReason = data.candidates?.[0]?.finishReason;
-        if (finishReason && finishReason !== "STOP") {
-          console.warn(`[${agent.name} stopped early. Reason: ${finishReason}]`);
-        }
-
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
         if (!text) throw new Error("No text returned");
 
         responses.push({ name: agent.name, role: agent.role, color: agent.color, text: text.trim() });
         
-        // 3 SECOND DELAY to prevent rate limits
-        await new Promise(resolve => setTimeout(resolve, 3000)); 
+        // 5 SECOND DELAY (Gives Google API time to breathe)
+        await new Promise(resolve => setTimeout(resolve, 5000)); 
 
       } catch (error: any) {
         responses.push({ 
@@ -85,7 +74,6 @@ export async function POST(req: Request) {
 
     const synthesisPrompt = `
       Synthesize this debate into a final verdict for the idea: "${idea}"
-      
       Debate:
       ${responses.map(r => `${r.name}: ${r.text}`).join('\n')}
       
@@ -111,7 +99,7 @@ export async function POST(req: Request) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: synthesisPrompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
+          generationConfig: { responseMimeType: "application/json", maxOutputTokens: 1000 }
         })
       });
 

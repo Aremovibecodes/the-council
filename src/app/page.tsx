@@ -164,25 +164,22 @@ export default function App() {
           
           {/* Left Column: Logs */}
           <div style={{ width: '320px', display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto', pointerEvents: 'auto' }}>
-            {logs.map((log, i) => {
-              const isSystemMessage = log.text.includes("[SYSTEM]");
-              
-              return (
-                <div key={i} style={{ backgroundColor: 'rgba(11, 14, 20, 0.8)', borderLeft: `2px solid ${log.color}`, padding: '16px', borderRadius: '0 8px 8px 0', animation: 'slideInLeft 0.3s ease-out forwards', opacity: isSystemMessage ? 0.6 : 1 }}>
-                  <span style={{ fontSize: '10px', fontWeight: 'bold', letterSpacing: '1px', color: log.color }}>{log.name}</span>
-                  <p style={{ 
-                    fontSize: '12px', 
-                    color: isSystemMessage ? '#6b7280' : '#9ca3af', 
-                    marginTop: '8px', 
-                    lineHeight: 1.5,
-                    fontStyle: isSystemMessage ? 'italic' : 'normal',
-                    wordBreak: 'break-word'
-                  }}>
-                    {log.text}
-                  </p>
-                </div>
-              );
-            })}
+            {logs
+              .filter((log) => !log.text.includes("[SYSTEM]")) // HIDES ERRORS FROM UI
+              .map((log, i) => (
+              <div key={i} style={{ backgroundColor: 'rgba(11, 14, 20, 0.8)', borderLeft: `2px solid ${log.color}`, padding: '16px', borderRadius: '0 8px 8px 0', animation: 'slideInLeft 0.3s ease-out forwards' }}>
+                <span style={{ fontSize: '10px', fontWeight: 'bold', letterSpacing: '1px', color: log.color }}>{log.name}</span>
+                <p style={{ 
+                  fontSize: '12px', 
+                  color: '#9ca3af', 
+                  marginTop: '8px', 
+                  lineHeight: 1.5,
+                  wordBreak: 'break-word'
+                }}>
+                  {log.text}
+                </p>
+              </div>
+            ))}
           </div>
 
           {/* Center Column: Empty for 3D Scene */}
