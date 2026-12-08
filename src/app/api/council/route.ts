@@ -10,7 +10,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Gemini API Key missing" }, { status: 500 });
     }
 
-    // THE EXACT MODEL GOOGLE DEMANDED IN THE ERROR MESSAGE
     const MODEL = "gemini-3.5-flash-lite"; 
     const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
@@ -47,7 +46,9 @@ export async function POST(req: Request) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: agent.prompt }] }]
+            contents: [{ role: "user", parts: [{ text: agent.prompt }] }],
+            // THE FIX: Forces Gemini to allow up to 500 tokens so it doesn't get cut off
+            generationConfig: { maxOutputTokens: 500 }
           })
         });
 
@@ -101,7 +102,11 @@ export async function POST(req: Request) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: synthesisPrompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
+          // THE FIX: Applies here too for the final JSON output
+          generationConfig: { 
+            responseMimeType: "application/json",
+            maxOutputTokens: 500
+          }
         })
       });
 
