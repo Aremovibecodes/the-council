@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Float, useTexture, Billboard } from "@react-three/drei";
+import * as THREE from "three"; // <-- ADDED THIS
 import { Terminal, Gavel, ChevronRight, Hexagon } from "lucide-react";
 import VortexBackground from "@/components/VortexBackground";
 
@@ -16,8 +17,8 @@ const AGENTS = [
 ];
 
 function AgentNode({ agent, position, isActive }: any) {
-  // Load the logo as a texture
-  const texture = useTexture(agent.logoUrl);
+  // Load the logo as a texture, and force TS to treat it as a single texture
+  const texture = useTexture(agent.logoUrl) as THREE.Texture;
 
   return (
     <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
