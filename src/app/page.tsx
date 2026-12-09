@@ -1,74 +1,16 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
-import { Float, useTexture, Billboard } from "@react-three/drei";
-import * as THREE from "three"; // <-- ADDED THIS
+import React, { useState } from "react";
 import { Terminal, Gavel, ChevronRight, Hexagon } from "lucide-react";
 import VortexBackground from "@/components/VortexBackground";
 
-// Using official SimpleIcons CDNs for the logos (white versions)
 const AGENTS = [
-  { id: "grok", name: "GROK", role: "Researcher", color: "#60a5fa", logoUrl: "https://cdn.simpleicons.org/x/ffffff" },
-  { id: "chatgpt", name: "CHATGPT", role: "Product", color: "#4ade80", logoUrl: "https://cdn.simpleicons.org/openai/ffffff" },
-  { id: "deepseek", name: "DEEPSEEK", role: "Dev", color: "#c084fc", logoUrl: "https://cdn.simpleicons.org/robotframework/ffffff" },
-  { id: "claude", name: "CLAUDE", role: "Pessimist", color: "#fb923c", logoUrl: "https://cdn.simpleicons.org/anthropic/ffffff" },
-  { id: "llama", name: "LLAMA 3", role: "Human", color: "#eab308", logoUrl: "https://cdn.simpleicons.org/meta/ffffff" },
+  { id: "grok", name: "GROK", color: "#60a5fa", logoUrl: "https://cdn.simpleicons.org/x/ffffff" },
+  { id: "chatgpt", name: "CHATGPT", color: "#4ade80", logoUrl: "https://cdn.simpleicons.org/openai/ffffff" },
+  { id: "deepseek", name: "DEEPSEEK", color: "#c084fc", logoUrl: "https://cdn.simpleicons.org/robotframework/ffffff" },
+  { id: "claude", name: "CLAUDE", color: "#fb923c", logoUrl: "https://cdn.simpleicons.org/anthropic/ffffff" },
+  { id: "llama", name: "LLAMA 3", color: "#eab308", logoUrl: "https://cdn.simpleicons.org/meta/ffffff" },
 ];
-
-function AgentNode({ agent, position, isActive }: any) {
-  // Load the logo as a texture, and force TS to treat it as a single texture
-  const texture = useTexture(agent.logoUrl) as THREE.Texture;
-
-  return (
-    <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
-      <Billboard position={position}>
-        <mesh>
-          {/* The 3D plane that holds the logo */}
-          <planeGeometry args={[1.5, 1.5]} />
-          <meshStandardMaterial 
-            map={texture} 
-            transparent={true} 
-            emissive={agent.color}
-            emissiveIntensity={isActive ? 1.5 : 0.2}
-            color={isActive ? "#ffffff" : "#888888"}
-            depthWrite={false}
-          />
-        </mesh>
-        {/* A glowing aura behind the logo when active */}
-        {isActive && (
-          <mesh position={[0, 0, -0.1]}>
-            <circleGeometry args={[1.2, 32]} />
-            <meshBasicMaterial color={agent.color} transparent opacity={0.3} />
-          </mesh>
-        )}
-      </Billboard>
-    </Float>
-  );
-}
-
-function Scene({ activeAgent }: { activeAgent: number | null }) {
-  const radius = 3.5; // Spread them out a bit
-  
-  return (
-    <>
-      <ambientLight intensity={1.5} />
-      <Suspense fallback={null}>
-        {AGENTS.map((agent, i) => {
-          const angle = (i / AGENTS.length) * Math.PI * 2;
-          return (
-            <AgentNode
-              key={agent.id}
-              agent={agent}
-              position={[Math.sin(angle) * radius, 0, Math.cos(angle) * radius]}
-              isActive={activeAgent === i}
-            />
-          );
-        })}
-      </Suspense>
-    </>
-  );
-}
 
 export default function App() {
   const [idea, setIdea] = useState("");
@@ -120,11 +62,35 @@ export default function App() {
       {/* 1. The Vortex Background */}
       <VortexBackground />
 
-      {/* 2. The 3D Logos (Middle Layer) */}
-      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: 'none' }}>
-        <Canvas camera={{ position: [0, 0, 8], fov: 50 }}>
-          <Scene activeAgent={activeAgent} />
-        </Canvas>
+      {/* 2. The Floating HTML Logos (Zero WebGL, 100% reliable) */}
+      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5, display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'none' }}>
+        <div style={{ position: 'relative', width: '400px', height: '400px' }}>
+          {AGENTS.map((agent, i) => {
+            const angle = (i / AGENTS.length) * Math.PI * 2;
+            // Position them in a circle
+            const x = Math.sin(angle) * 150;
+            const y = Math.cos(angle) * 150;
+            const isActive = activeAgent === i;
+
+            return (
+              <div 
+                key={agent.id}
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${isActive ? 1.3 : 1})`,
+                  transition: 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+                  animation: `float${i % 3} 4s ease-in-out infinite`,
+                  filter: isActive ? `drop-shadow(0 0 20px ${agent.color})` : 'drop-shadow(0 0 5px rgba(255,255,255,0.2))',
+                  opacity: isActive ? 1 : 0.6,
+                }}
+              >
+                <img src={agent.logoUrl} alt={agent.name} style={{ width: '64px', height: '64px', objectFit: 'contain' }} />
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* 3. The UI Overlay (Top Layer) */}
@@ -154,7 +120,7 @@ export default function App() {
             ))}
           </div>
 
-          {/* Center Column: Empty to show the 3D logos and Vortex */}
+          {/* Center Column: Empty to show the floating logos */}
           <div style={{ flex: 1, pointerEvents: 'none' }}></div>
 
           {/* Right Column: Verdict */}
@@ -201,6 +167,25 @@ export default function App() {
           </form>
         </div>
       </div>
+
+      {/* CSS Animation for the floating logos */}
+      <style>{`
+        @keyframes float0 {
+          0% { transform: translate(calc(-50% + 150px), calc(-50% + 0px)) translateY(0px); }
+          50% { transform: translate(calc(-50% + 150px), calc(-50% + 0px)) translateY(-10px); }
+          100% { transform: translate(calc(-50% + 150px), calc(-50% + 0px)) translateY(0px); }
+        }
+        @keyframes float1 {
+          0% { transform: translate(calc(-50% + -46px), calc(-50% + -142px)) translateY(0px); }
+          50% { transform: translate(calc(-50% + -46px), calc(-50% + -142px)) translateY(-10px); }
+          100% { transform: translate(calc(-50% + -46px), calc(-50% + -142px)) translateY(0px); }
+        }
+        @keyframes float2 {
+          0% { transform: translate(calc(-50% + -121px), calc(-50% + 88px)) translateY(0px); }
+          50% { transform: translate(calc(-50% + -121px), calc(-50% + 88px)) translateY(-10px); }
+          100% { transform: translate(calc(-50% + -121px), calc(-50% + 88px)) translateY(0px); }
+        }
+      `}</style>
     </div>
   );
 }
