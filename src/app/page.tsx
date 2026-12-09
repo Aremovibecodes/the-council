@@ -1,12 +1,78 @@
 "use client";
 
-import React, { useState } from "react";
-import VortexBackground from "@/components/VortexBackground";
+import React, { useState, Suspense } from "react";
+import { Canvas } from "@react-three/fiber";
+import { Float, useTexture, Billboard } from "@react-three/drei";
 import { Terminal, Gavel, ChevronRight, Hexagon } from "lucide-react";
+import VortexBackground from "@/components/VortexBackground";
+
+// Using official SimpleIcons CDNs for the logos (white versions)
+const AGENTS = [
+  { id: "grok", name: "GROK", role: "Researcher", color: "#60a5fa", logoUrl: "https://cdn.simpleicons.org/x/ffffff" },
+  { id: "chatgpt", name: "CHATGPT", role: "Product", color: "#4ade80", logoUrl: "https://cdn.simpleicons.org/openai/ffffff" },
+  { id: "deepseek", name: "DEEPSEEK", role: "Dev", color: "#c084fc", logoUrl: "https://cdn.simpleicons.org/robotframework/ffffff" },
+  { id: "claude", name: "CLAUDE", role: "Pessimist", color: "#fb923c", logoUrl: "https://cdn.simpleicons.org/anthropic/ffffff" },
+  { id: "llama", name: "LLAMA 3", role: "Human", color: "#eab308", logoUrl: "https://cdn.simpleicons.org/meta/ffffff" },
+];
+
+function AgentNode({ agent, position, isActive }: any) {
+  // Load the logo as a texture
+  const texture = useTexture(agent.logoUrl);
+
+  return (
+    <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
+      <Billboard position={position}>
+        <mesh>
+          {/* The 3D plane that holds the logo */}
+          <planeGeometry args={[1.5, 1.5]} />
+          <meshStandardMaterial 
+            map={texture} 
+            transparent={true} 
+            emissive={agent.color}
+            emissiveIntensity={isActive ? 1.5 : 0.2}
+            color={isActive ? "#ffffff" : "#888888"}
+            depthWrite={false}
+          />
+        </mesh>
+        {/* A glowing aura behind the logo when active */}
+        {isActive && (
+          <mesh position={[0, 0, -0.1]}>
+            <circleGeometry args={[1.2, 32]} />
+            <meshBasicMaterial color={agent.color} transparent opacity={0.3} />
+          </mesh>
+        )}
+      </Billboard>
+    </Float>
+  );
+}
+
+function Scene({ activeAgent }: { activeAgent: number | null }) {
+  const radius = 3.5; // Spread them out a bit
+  
+  return (
+    <>
+      <ambientLight intensity={1.5} />
+      <Suspense fallback={null}>
+        {AGENTS.map((agent, i) => {
+          const angle = (i / AGENTS.length) * Math.PI * 2;
+          return (
+            <AgentNode
+              key={agent.id}
+              agent={agent}
+              position={[Math.sin(angle) * radius, 0, Math.cos(angle) * radius]}
+              isActive={activeAgent === i}
+            />
+          );
+        })}
+      </Suspense>
+    </>
+  );
+}
 
 export default function App() {
   const [idea, setIdea] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [activeAgent, setActiveAgent] = useState<number | null>(null);
   const [logs, setLogs] = useState<{ name: string, text: string, color: string }[]>([]);
   const [verdict, setVerdict] = useState<any>(null);
 
@@ -15,6 +81,7 @@ export default function App() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!idea) return;
+    
     setIsProcessing(true);
     setVerdict(null);
     setLogs([]);
@@ -29,6 +96,7 @@ export default function App() {
       if (!res.ok) throw new Error(data.error);
 
       for (let i = 0; i < data.responses.length; i++) {
+        setActiveAgent(i);
         setLogs(prev => [...prev, { 
           name: data.responses[i].name, 
           text: data.responses[i].text, 
@@ -36,6 +104,7 @@ export default function App() {
         }]);
         await delay(1500);
       }
+      setActiveAgent(null);
       setVerdict(data.verdict);
     } catch (error) {
       console.error(error);
@@ -47,10 +116,17 @@ export default function App() {
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', backgroundColor: '#04060f', overflow: 'hidden', fontFamily: 'monospace', color: '#fff' }}>
       
-      {/* The Vortex Background */}
+      {/* 1. The Vortex Background */}
       <VortexBackground />
 
-      {/* UI Overlay */}
+      {/* 2. The 3D Logos (Middle Layer) */}
+      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: 'none' }}>
+        <Canvas camera={{ position: [0, 0, 8], fov: 50 }}>
+          <Scene activeAgent={activeAgent} />
+        </Canvas>
+      </div>
+
+      {/* 3. The UI Overlay (Top Layer) */}
       <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 10, display: 'flex', flexDirection: 'column', pointerEvents: 'none' }}>
         
         {/* Header */}
@@ -77,7 +153,7 @@ export default function App() {
             ))}
           </div>
 
-          {/* Center Column: Empty to let the Vortex shine */}
+          {/* Center Column: Empty to show the 3D logos and Vortex */}
           <div style={{ flex: 1, pointerEvents: 'none' }}></div>
 
           {/* Right Column: Verdict */}
